@@ -254,29 +254,49 @@ public class DBProject {
 
    
    public static void addCustomer(DBProject esql){
-	   try {
-        int customerID = readInt("\tEnter customer ID (numeric): ");
-        String fName   = readNonEmptyString("\tEnter first name: ");
-        String lName   = readNonEmptyString("\tEnter last name: ");
-        String address = readNonEmptyString("\tEnter address: ");
-        long phone     = readInt("\tEnter phone number (numeric): ");
-        String dob     = readDate("\tEnter DOB (YYYY-MM-DD): ");
-        String gender  = readGender("\tEnter gender (Male/Female/Other): ");
+	   while (true) {
+         try {
+            int customerID = readInt("\tEnter customer ID (numeric): ");
+            String fName   = readString("\tEnter first name: ");
+            String lName   = readString("\tEnter last name: ");
+            String address = readString("\tEnter address: ");
+            long phNo      = readLong("\tEnter phone number (numeric): ");
+            String dob     = readString("\tEnter DOB (YYYY-MM-DD): ");
 
-        String query =
-            "INSERT INTO Customer(customerID, fName, lName, Address, phNo, DOB, gender) " +
-            "VALUES (" + customerID + ", '" + fName.replace("'", "''") + "', '" +
-                         lName.replace("'", "''") + "', '" +
-                         address.replace("'", "''") + "', " +
-                         phone + ", '" + dob + "', '" + gender + "')";
+            String gender;
+            while (true) {
+               gender = readString("\tEnter gender (Male/Female/Other): ");
+               if (gender.equalsIgnoreCase("Male") ||
+                  gender.equalsIgnoreCase("Female") ||
+                  gender.equalsIgnoreCase("Other")) {
+                  break;
+               }
+               System.out.println("Invalid gender. Please type Male, Female, or Other.");
+            }
 
-        esql.executeUpdate(query);
-        System.out.println("Customer added successfully.");
-      } catch (SQLException e) {
-        System.out.println("Could not add customer: " + e.getMessage());
-      } catch (Exception e) {
-        System.out.println("Unexpected error: " + e.getMessage());
-      }
+            String sql = String.format(
+               "INSERT INTO Customer(customerID, fName, lName, Address, phNo, DOB, gender) " +
+               "VALUES (%d, '%s', '%s', '%s', %d, '%s', '%s');",
+               customerID,
+               fName.replace("'", "''"),
+               lName.replace("'", "''"),
+               address.replace("'", "''"),
+               phNo,
+               dob,
+               gender.substring(0,1).toUpperCase() + gender.substring(1).toLowerCase()
+            );
+
+            esql.executeUpdate(sql);
+            System.out.println("Customer added successfully.");
+            break;
+
+            } catch (SQLException e) {
+               System.err.println("Database error: " + e.getMessage());
+               if (!askYesNo("Do you want to try entering the customer again? (y/n): ")) {
+                  break;
+               }
+            }
+         }
    }//end addCustomer
 
    public static void addRoom(DBProject esql){
@@ -726,6 +746,18 @@ public class DBProject {
       }
    }
 
+   private static long readLong(String prompt) {
+      while (true) {
+         try {
+            System.out.print(prompt);
+            String line = in.readLine();
+            return Long.parseLong(line.trim());
+         } catch (Exception e) {
+         System.out.println("Invalid number, please try again.");
+         }
+      }
+   }
+
    public static double readDouble(String prompt) {
       while (true) {
          try {
@@ -771,6 +803,45 @@ public class DBProject {
             return d;
          }
         System.out.println("  Please use format YYYY-MM-DD (e.g., 2025-12-01).");
+      }
+   }
+   private static String readString(String prompt) {
+   while (true) {
+      try {
+         System.out.print(prompt);
+         String line = in.readLine();
+         if (line != null) {
+            line = line.trim();
+         }
+         if (line != null && !line.isEmpty()) {
+            return line;
+         }
+         System.out.println("Input cannot be empty, please try again.");
+      } catch (Exception e) {
+         System.out.println("Error reading input, please try again.");
+      }
+      }
+   }
+   private static boolean askYesNo(String prompt) {
+   while (true) {
+      try {
+         System.out.print(prompt);
+         String line = in.readLine();
+         if (line == null) {
+            System.out.println("Please answer y or n.");
+            continue;
+         }
+         line = line.trim().toLowerCase();
+         if (line.equals("y") || line.equals("yes")) {
+            return true;
+         } else if (line.equals("n") || line.equals("no")) {
+            return false;
+         } else {
+            System.out.println("Please answer y or n.");
+         }
+      } catch (Exception e) {
+         System.out.println("Error reading input, please answer y or n.");
+      }
       }
    }
 }//end DBProject
