@@ -300,56 +300,61 @@ public class DBProject {
    }//end addCustomer
 
    public static void addRoom(DBProject esql){
-	   try {
-         int bID       = readInt("\tEnter booking ID (numeric): ");
-         int customer  = readInt("\tEnter customer ID (numeric): ");
-         int hotelID   = readInt("\tEnter hotelID (numeric): ");
-         int roomNo    = readInt("\tEnter room number (numeric): ");
-         String date   = readDate("\tEnter booking date (YYYY-MM-DD): ");
-         int people    = readInt("\tEnter number of people (numeric): ");
-         double price  = readDouble("\tEnter price (numeric, e.g., 199.99): ");
+	   while (true) {
+      try {
+         // 1) Read input
+         int hotelID  = readInt("\tEnter hotelID (numeric): ");
+         int roomNo   = readInt("\tEnter room number (numeric): ");
+         String roomType = readString("\tEnter room type (e.g., Single, Double, Suite): ");
 
-         //Check customer exists
-         String checkCust = "SELECT COUNT(*) FROM Customer WHERE customerID = " + customer;
-         if (esql.executeQuery(checkCust) == 0) {
-            System.out.println("Error: customer " + customer + " does not exist.");
-            return;
+         // 2) Check that the hotel exists (so we don't orphan rooms)
+         String checkHotel =
+            "SELECT 1 FROM Hotel WHERE hotelID = " + hotelID + ";";
+         int hotelExists = esql.executeQuery(checkHotel); // 0 rows => no such hotel
+
+         if (hotelExists == 0) {
+            System.out.println("Error: hotel " + hotelID + " does not exist.");
+            if (!askYesNo("Do you want to try adding the room again? (y/n): ")) {
+               return; // back to main menu
+            }
+            continue; // restart loop
          }
 
-         //Check room exists
+         // 3) Check that this (hotelID, roomNo) pair is not already in Room
          String checkRoom =
-            "SELECT COUNT(*) FROM Room WHERE hotelID = " + hotelID +
-            " AND roomNo = " + roomNo;
-         if (esql.executeQuery(checkRoom) == 0) {
-            System.out.println("Error: room " + roomNo + " at hotel " + hotelID + " does not exist.");
-            return;
+            "SELECT 1 FROM Room WHERE hotelID = " + hotelID +
+            " AND roomNo = " + roomNo + ";";
+         int roomExists = esql.executeQuery(checkRoom); // 0 rows => free
+
+         if (roomExists > 0) {
+            System.out.println("Error: room " + roomNo + " at hotel " + hotelID + " already exists.");
+            if (!askYesNo("Do you want to try adding the room again? (y/n): ")) {
+               return; // back to main menu
+            }
+            continue; // restart loop
          }
 
-         //Check room is not already booked for that date
-         String checkBooked =
-            "SELECT COUNT(*) FROM Booking WHERE hotelID = " + hotelID +
-            " AND roomNo = " + roomNo +
-            " AND bookingDate = '" + date + "'";
-         int alreadyBooked = esql.executeQuery(checkBooked);
-         if (alreadyBooked > 0) {
-            System.out.println("Error: room " + roomNo + " at hotel " + hotelID +
-                               " is already booked on " + date + ".");
-            return;
-         }
-
-         //Insert booking
+         // 4) Insert the room (match your schema: ONLY 3 columns)
          String insert =
-            "INSERT INTO Booking(bID, customer, hotelID, roomNo, bookingDate, noOfPeople, price) " +
-            "VALUES (" + bID + ", " + customer + ", " + hotelID + ", " + roomNo +
-            ", '" + date + "', " + people + ", " + price + ")";
+            "INSERT INTO Room(hotelID, roomNo, roomType) " +
+            "VALUES (" + hotelID + ", " + roomNo + ", '" + roomType + "');";
+
          esql.executeUpdate(insert);
-         System.out.println("Booking created successfully.");
+         System.out.println("Room " + roomNo + " added successfully for hotel " + hotelID + ".");
+         return; // success → leave function
 
       } catch (SQLException e) {
-        System.out.println("Could not create booking: " + e.getMessage());
+         System.out.println("Database error: " + e.getMessage());
+         if (!askYesNo("Do you want to try adding the room again? (y/n): ")) {
+            return;
+         }
       } catch (Exception e) {
-        System.out.println("Unexpected error: " + e.getMessage());
+         System.out.println("Unexpected error: " + e.getMessage());
+         if (!askYesNo("Do you want to try adding the room again? (y/n): ")) {
+            return;
+         }
       }
+   }
    }//end addRoom
 
    public static void addMaintenanceCompany(DBProject esql){
@@ -432,7 +437,6 @@ public class DBProject {
       System.out.print("\tEnter price (numeric, e.g., 199.99): ");
       float price = Float.parseFloat(in.readLine());
 
-      // Now we loop on the *date* only
       while (true) {
          System.out.print("\tEnter booking date (YYYY-MM-DD) (or q to cancel): ");
          String bookingDate = in.readLine();
@@ -451,15 +455,12 @@ public class DBProject {
          try {
             esql.executeUpdate(query);
             System.out.println("\tBooking created successfully!");
-            return; // success → leave method → back to menu
+            return;
          } catch (Exception e) {
             String msg = e.getMessage();
-            // This is the message from your trigger:
-            // "Room X at hotel Y is already booked on Z"
             if (msg != null && msg.contains("already booked")) {
                System.out.println("\tThat room is already booked on that date.");
                System.out.println("\tPlease try a different date.");
-               // loop again and ask for a new date
             } else {
                System.err.println("\tError: " + msg);
                System.out.println("\tReturning to main menu.");
